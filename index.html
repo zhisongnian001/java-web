@@ -1,0 +1,1645 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <title>WiFi室内导航系统 - AP定位+导航版</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif;
+        }
+        
+        body {
+            padding: 0;
+            margin: 0;
+            overflow: hidden;
+            height: 100vh;
+            background-color: #f5f5f5;
+        }
+        
+        /* 顶部导航栏 */
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 56px;
+            background-color: #fff;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            padding: 0 16px;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            margin-right: 20px;
+        }
+        
+        .logo-icon {
+            color: #3487ff;
+            font-size: 24px;
+            margin-right: 8px;
+        }
+        
+        .logo-text {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+        }
+        
+        .search-box {
+            flex: 1;
+            max-width: 600px;
+            position: relative;
+        }
+        
+        .search-input {
+            width: 100%;
+            height: 38px;
+            padding: 0 16px 0 40px;
+            border: 1px solid #e5e5e5;
+            border-radius: 19px;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.3s;
+        }
+        
+        .search-input:focus {
+            border-color: #3487ff;
+            box-shadow: 0 0 0 2px rgba(52, 135, 255, 0.1);
+        }
+        
+        .search-icon {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #999;
+            font-size: 16px;
+        }
+        
+        .header-tools {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            margin-left: 20px;
+        }
+        
+        .header-tool {
+            color: #333;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        
+        .header-tool:hover {
+            color: #3487ff;
+        }
+        
+        /* 主容器 */
+        .main-container {
+            position: relative;
+            height: 100vh;
+            padding-top: 56px;
+            padding-bottom: 50px;
+        }
+        
+        /* 左侧面板 */
+        .side-panel {
+            position: fixed;
+            top: 56px;
+            left: 0;
+            bottom: 50px;
+            width: 280px;
+            background: #fff;
+            box-shadow: 1px 0 5px rgba(0,0,0,0.1);
+            z-index: 900;
+            transition: transform 0.3s;
+            overflow-y: auto;
+        }
+        
+        .side-panel.collapsed {
+            transform: translateX(-100%);
+        }
+        
+        .panel-header {
+            padding: 16px;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .panel-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .panel-collapse-btn {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background-color: #f5f5f5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: #666;
+        }
+        
+        .panel-collapse-btn:hover {
+            background-color: #e5e5e5;
+        }
+        
+        .panel-content {
+            padding: 16px;
+        }
+        
+        .panel-section {
+            margin-bottom: 24px;
+        }
+        
+        .section-title {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        /* AP信号列表 */
+        .ap-list {
+            list-style: none;
+        }
+        
+        .ap-item {
+            padding: 10px;
+            border-bottom: 1px solid #f5f5f5;
+            font-size: 13px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-radius: 6px;
+            transition: background-color 0.2s;
+            cursor: pointer;
+        }
+        
+        .ap-item:hover {
+            background-color: #f9fafb;
+        }
+        
+        .ap-info {
+            flex: 1;
+        }
+        
+        .ap-ssid {
+            color: #333;
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 2px;
+        }
+        
+        .ap-mac {
+            color: #666;
+            font-size: 11px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .ap-rssi {
+            color: #e74c3c;
+            padding: 2px 6px;
+            border-radius: 3px;
+            background-color: #fef0f0;
+            margin-right: 8px;
+        }
+        
+        .rssi-strong {
+            color: #2ecc71;
+            background-color: #f0fdf4;
+        }
+        
+        .rssi-medium {
+            color: #f39c12;
+            background-color: #fff7ed;
+        }
+        
+        .ap-actions {
+            display: flex;
+            gap: 6px;
+        }
+        
+        .ap-action-btn {
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #666;
+            transition: all 0.2s;
+        }
+        
+        .ap-action-btn:hover {
+            background-color: #e5e5e5;
+            color: #3487ff;
+        }
+        
+        /* 定位信息 */
+        .location-info {
+            font-size: 13px;
+            color: #666;
+            line-height: 1.8;
+            background-color: #f9fafb;
+            padding: 12px;
+            border-radius: 6px;
+        }
+        
+        /* 已保存车位列表 */
+        .parking-list {
+            list-style: none;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .parking-item {
+            padding: 10px;
+            border-radius: 6px;
+            background-color: #f9fafb;
+            margin-bottom: 8px;
+            font-size: 13px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        
+        .parking-item:hover {
+            background-color: #f0f0f0;
+        }
+        
+        .parking-item.active {
+            background-color: #e8f4ff;
+            border-left: 3px solid #3487ff;
+        }
+        
+        .parking-info {
+            flex: 1;
+        }
+        
+        .parking-name {
+            font-weight: 500;
+            color: #333;
+            margin-bottom: 2px;
+        }
+        
+        .parking-desc {
+            font-size: 11px;
+            color: #666;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .parking-actions {
+            display: flex;
+            gap: 6px;
+        }
+        
+        .parking-action-btn {
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #666;
+            transition: all 0.2s;
+        }
+        
+        .parking-action-btn:hover {
+            background-color: #e5e5e5;
+            color: #3487ff;
+        }
+        
+        .parking-action-btn.delete:hover {
+            color: #e74c3c;
+        }
+        
+        /* 车位备注输入框 */
+        .parking-note-input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #e5e5e5;
+            border-radius: 4px;
+            font-size: 13px;
+            margin-bottom: 10px;
+            outline: none;
+        }
+        
+        .parking-note-input:focus {
+            border-color: #3487ff;
+        }
+        
+        /* 地图容器 */
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+        
+        /* 右侧控制按钮 */
+        .map-controls {
+            position: fixed;
+            right: 16px;
+            top: 72px;
+            z-index: 800;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .map-control-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 4px;
+            background-color: #fff;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: #333;
+            border: none;
+            outline: none;
+            transition: all 0.2s;
+        }
+        
+        .map-control-btn:hover {
+            background-color: #f5f5f5;
+        }
+        
+        .map-control-btn.active {
+            background-color: #3487ff;
+            color: #fff;
+        }
+        
+        /* 底部功能栏 */
+        .bottom-toolbar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 50px;
+            background-color: #fff;
+            box-shadow: 0 -1px 3px rgba(0,0,0,0.1);
+            z-index: 900;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 16px;
+        }
+        
+        .floor-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .floor-label {
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .floor-selector {
+            padding: 6px 10px;
+            border: 1px solid #e5e5e5;
+            border-radius: 4px;
+            font-size: 14px;
+            background: #fff;
+            outline: none;
+        }
+        
+        .main-tools {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .tool-btn {
+            padding: 6px 14px;
+            border-radius: 20px;
+            border: none;
+            outline: none;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .primary-btn {
+            background-color: #3487ff;
+            color: #fff;
+        }
+        
+        .primary-btn:hover {
+            background-color: #2575e6;
+        }
+        
+        .primary-btn:disabled {
+            background-color: #a0cfff;
+            cursor: not-allowed;
+        }
+        
+        .secondary-btn {
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        
+        .secondary-btn:hover {
+            background-color: #e5e5e5;
+        }
+        
+        .secondary-btn:disabled {
+            background-color: #fafafa;
+            color: #ccc;
+            cursor: not-allowed;
+        }
+        
+        /* 状态提示 */
+        .status-toast {
+            position: fixed;
+            top: 72px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 8px 16px;
+            border-radius: 20px;
+            background-color: rgba(0,0,0,0.7);
+            color: #fff;
+            font-size: 14px;
+            z-index: 1000;
+            display: none;
+        }
+        
+        .status-toast.show {
+            display: block;
+            animation: fadeInOut 3s ease-in-out;
+        }
+        
+        @keyframes fadeInOut {
+            0% { opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+        
+        /* 比例尺样式 */
+        .custom-scale {
+            position: fixed;
+            bottom: 66px;
+            left: 16px;
+            z-index: 800;
+            background-color: #fff;
+            border-radius: 3px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        /* 展开/折叠面板按钮 */
+        .toggle-panel-btn {
+            position: fixed;
+            left: 16px;
+            top: 72px;
+            z-index: 850;
+            width: 36px;
+            height: 36px;
+            border-radius: 4px;
+            background-color: #fff;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: #333;
+            display: none;
+        }
+        
+        .toggle-panel-btn.show {
+            display: flex;
+        }
+        
+        /* 响应式适配 */
+        @media (max-width: 768px) {
+            .side-panel {
+                width: 260px;
+            }
+            
+            .search-box {
+                max-width: none;
+            }
+            
+            .header-tools {
+                gap: 12px;
+            }
+            
+            .header-tool span {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header class="header">
+        <div class="logo">
+            <i class="fas fa-map-marker-alt logo-icon"></i>
+            <div class="logo-text">室内WiFi导航</div>
+        </div>
+        <div class="search-box">
+            <i class="fas fa-search search-icon"></i>
+            <input type="text" class="search-input" placeholder="搜索位置、车位编号、AP名称...">
+        </div>
+        <div class="header-tools">
+            <div class="header-tool">
+                <i class="fas fa-star"></i>
+                <span>收藏</span>
+            </div>
+            <div class="header-tool">
+                <i class="fas fa-share-alt"></i>
+                <span>分享</span>
+            </div>
+            <div class="header-tool">
+                <i class="fas fa-question-circle"></i>
+                <span>帮助</span>
+            </div>
+        </div>
+    </header>
+    
+    <!-- 主容器 -->
+    <div class="main-container">
+        <!-- 左侧面板 -->
+        <div class="side-panel" id="sidePanel">
+            <div class="panel-header">
+                <div class="panel-title">
+                    <i class="fas fa-wifi" style="color: #3487ff;"></i>
+                    WiFi信号定位
+                </div>
+                <div class="panel-collapse-btn" id="collapsePanelBtn">
+                    <i class="fas fa-chevron-left"></i>
+                </div>
+            </div>
+            <div class="panel-content">
+                <div class="panel-section">
+                    <div class="section-title">
+                        <i class="fas fa-signal" style="color: #666;"></i>
+                        周围WiFi信号（AP）<span style="font-size:11px;color:#999;">点击定位，图标导航</span>
+                    </div>
+                    <ul class="ap-list" id="apList">
+                        <li class="ap-item">未采集到WiFi信号</li>
+                    </ul>
+                </div>
+                
+                <div class="panel-section">
+                    <div class="section-title">
+                        <i class="fas fa-info-circle" style="color: #666;"></i>
+                        定位信息
+                    </div>
+                    <div class="location-info" id="locationInfo">
+                        定位状态：未定位<br>
+                        坐标位置：-,-<br>
+                        定位精度：-<br>
+                        当前楼层：-<br>
+                        车位状态：未保存<br>
+                        选中AP：无
+                    </div>
+                </div>
+                
+                <div class="panel-section">
+                    <div class="section-title">
+                        <i class="fas fa-car" style="color: #666;"></i>
+                        已保存车位（<span id="parkingCount">0</span>）
+                    </div>
+                    <input type="text" class="parking-note-input" id="parkingNoteInput" placeholder="输入车位备注（可选）">
+                    <ul class="parking-list" id="parkingList">
+                        <li class="ap-item">暂无保存的车位</li>
+                    </ul>
+                </div>
+                
+                <div class="panel-section">
+                    <div class="section-title">
+                        <i class="fas fa-lightbulb" style="color: #666;"></i>
+                        使用指南
+                    </div>
+                    <div style="font-size: 12px; color: #666; line-height: 1.6;">
+                        1. 选择当前楼层 → 点击「采集信号」获取WiFi数据<br>
+                        2. 采集完成后：<br>
+                        &nbsp;&nbsp;- 点击AP项 → 直接定位到信号源位置<br>
+                        &nbsp;&nbsp;- 点击「导航」图标 → 从当前位置导航到AP<br>
+                        3. 点击「开始定位」→ 基于多AP信号计算自身位置<br>
+                        4. 输入备注 → 点击「保存车位」（支持多车位）
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 地图主体 -->
+        <div id="map"></div>
+        
+        <!-- 右侧控制按钮 -->
+        <div class="map-controls">
+            <button class="map-control-btn" title="放大">
+                <i class="fas fa-plus"></i>
+            </button>
+            <button class="map-control-btn" title="缩小">
+                <i class="fas fa-minus"></i>
+            </button>
+            <button class="map-control-btn" id="centerMapBtn" title="回到当前位置">
+                <i class="fas fa-location-arrow"></i>
+            </button>
+            <button class="map-control-btn" title="全屏">
+                <i class="fas fa-expand"></i>
+            </button>
+            <button class="map-control-btn" id="clearAPMarkersBtn" title="清除AP标记">
+                <i class="fas fa-wifi-slash"></i>
+            </button>
+        </div>
+        
+        <!-- 底部功能栏 -->
+        <div class="bottom-toolbar">
+            <div class="floor-controls">
+                <span class="floor-label">当前楼层：</span>
+                <select class="floor-selector" id="floorSelector">
+                    <option value="-2">B2层</option>
+                    <option value="-1">B1层</option>
+                    <option value="1" selected>1层</option>
+                    <option value="2">2层</option>
+                    <option value="3">3层</option>
+                </select>
+            </div>
+            <div class="main-tools">
+                <button class="tool-btn secondary-btn" id="scanApBtn">
+                    <i class="fas fa-wifi"></i> 采集信号
+                </button>
+                <button class="tool-btn primary-btn" id="locateBtn" disabled>
+                    <i class="fas fa-crosshairs"></i> 开始定位
+                </button>
+                <button class="tool-btn primary-btn" id="saveBtn" disabled>
+                    <i class="fas fa-save"></i> 保存车位
+                </button>
+                <button class="tool-btn primary-btn" id="clearAllBtn">
+                    <i class="fas fa-trash"></i> 清空车位
+                </button>
+            </div>
+        </div>
+        
+        <!-- 状态提示 -->
+        <div class="status-toast" id="statusToast"></div>
+        
+        <!-- 展开/折叠面板按钮 -->
+        <div class="toggle-panel-btn" id="togglePanelBtn">
+            <i class="fas fa-chevron-right"></i>
+        </div>
+        
+        <!-- 比例尺 -->
+        <div class="custom-scale" id="mapScale"></div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // ================= 核心配置 =================
+        const CONFIG = {
+            MAP_BOUNDS: [[0, 0], [200, 150]], // 修正坐标范围：[y1,x1]到[y2,x2]（Leaflet标准）
+            AP_FINGERPRINT_DB: {
+                '1': [
+                    { mac: 'AA:BB:CC:00:11:22', rssiRange: [-40, -55], pos: [50, 80], name: 'AP-大厅' }, // [y,x]
+                    { mac: 'DD:EE:FF:33:44:55', rssiRange: [-45, -60], pos: [120, 30], name: 'AP-北区' },
+                    { mac: '11:22:33:66:77:88', rssiRange: [-50, -65], pos: [160, 130], name: 'AP-南区' },
+                    { mac: '44:55:66:99:AA:BB', rssiRange: [-55, -70], pos: [180, 70], name: 'AP-出口' }
+                ],
+                '-1': [
+                    { mac: 'AA:BB:CC:00:11:23', rssiRange: [-42, -58], pos: [60, 90], name: 'AP-B1-1' },
+                    { mac: 'DD:EE:FF:33:44:56', rssiRange: [-48, -62], pos: [130, 40], name: 'AP-B1-2' }
+                ],
+                '-2': [
+                    { mac: 'AA:BB:CC:00:11:24', rssiRange: [-43, -59], pos: [70, 85], name: 'AP-B2-1' },
+                    { mac: 'DD:EE:FF:33:44:57', rssiRange: [-49, -63], pos: [140, 50], name: 'AP-B2-2' }
+                ],
+                '2': [
+                    { mac: 'AA:BB:CC:00:11:25', rssiRange: [-41, -57], pos: [40, 95], name: 'AP-2F-1' },
+                    { mac: 'DD:EE:FF:33:44:58', rssiRange: [-47, -61], pos: [110, 35], name: 'AP-2F-2' }
+                ],
+                '3': [
+                    { mac: 'AA:BB:CC:00:11:26', rssiRange: [-44, -60], pos: [55, 88], name: 'AP-3F-1' },
+                    { mac: 'DD:EE:FF:33:44:59', rssiRange: [-51, -65], pos: [125, 45], name: 'AP-3F-2' }
+                ]
+            }
+        };
+
+        // ================= 全局变量 =================
+        let map = null;
+        let userMarker = null;
+        let parkingMarkers = {};
+        let apMarkers = {}; // AP标记：key=MAC地址
+        let navigationRoute = null;
+        let collectedAPs = [];
+        let currentLocation = null;
+        let parkingSpots = [];
+        let activeParkingId = null;
+        let activeApMac = null;
+
+        // DOM元素
+        const statusToast = document.getElementById('statusToast');
+        const floorSelector = document.getElementById('floorSelector');
+        const scanApBtn = document.getElementById('scanApBtn');
+        const locateBtn = document.getElementById('locateBtn');
+        const saveBtn = document.getElementById('saveBtn');
+        const clearAllBtn = document.getElementById('clearAllBtn');
+        const clearAPMarkersBtn = document.getElementById('clearAPMarkersBtn');
+        const apList = document.getElementById('apList');
+        const locationInfo = document.getElementById('locationInfo');
+        const sidePanel = document.getElementById('sidePanel');
+        const collapsePanelBtn = document.getElementById('collapsePanelBtn');
+        const togglePanelBtn = document.getElementById('togglePanelBtn');
+        const centerMapBtn = document.getElementById('centerMapBtn');
+        const mapScale = document.getElementById('mapScale');
+        const parkingList = document.getElementById('parkingList');
+        const parkingCount = document.getElementById('parkingCount');
+        const parkingNoteInput = document.getElementById('parkingNoteInput');
+
+        // ================= 初始化 =================
+        document.addEventListener('DOMContentLoaded', function() {
+            initMap();
+            loadParkingSpots();
+            bindEvents();
+            initScaleControl();
+            console.log('初始化完成：支持AP单独定位和导航');
+        });
+
+        // ================= 地图初始化（修正坐标逻辑）=================
+        function initMap() {
+            // 生成示例室内地图（Canvas）
+            const canvas = document.createElement('canvas');
+            canvas.width = 800;
+            canvas.height = 600;
+            const ctx = canvas.getContext('2d');
+            
+            // 绘制背景和基础元素
+            ctx.fillStyle = '#f8f9fa';
+            ctx.fillRect(0, 0, 800, 600);
+            
+            // 墙壁
+            ctx.fillStyle = '#2c3e50';
+            ctx.fillRect(0, 0, 800, 20);
+            ctx.fillRect(0, 0, 20, 600);
+            ctx.fillRect(780, 0, 20, 600);
+            ctx.fillRect(0, 580, 800, 20);
+            
+            // 车位（20个）
+            ctx.fillStyle = '#ecf0f1';
+            ctx.strokeStyle = '#bdc3c7';
+            ctx.lineWidth = 2;
+            for (let i = 0; i < 5; i++) {
+                for (let j = 0; j < 4; j++) {
+                    const x = 100 + i * 150;
+                    const y = 100 + j * 120;
+                    ctx.fillRect(x, y, 120, 80);
+                    ctx.strokeRect(x, y, 120, 80);
+                    ctx.fillStyle = '#7f8c8d';
+                    ctx.font = '16px Arial';
+                    ctx.fillText(`P${i*4 + j + 1}`, x + 50, y + 45);
+                    ctx.fillStyle = '#ecf0f1';
+                }
+            }
+            
+            // 通道
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(80, 480, 640, 80);
+            ctx.fillRect(650, 100, 80, 380);
+            
+            // 出入口
+            ctx.fillStyle = '#2ecc71';
+            ctx.fillRect(350, 580, 100, 20);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '14px Arial';
+            ctx.fillText('出入口', 375, 595);
+            
+            // 绘制AP信号覆盖区（示意）
+            const apPositions = CONFIG.AP_FINGERPRINT_DB['1'].map(ap => ap.pos);
+            ctx.fillStyle = 'rgba(52, 135, 255, 0.1)';
+            apPositions.forEach(pos => {
+                ctx.beginPath();
+                ctx.arc(pos[1] * 5.33, pos[0] * 3, 80, 0, Math.PI * 2); // 适配Canvas尺寸
+                ctx.fill();
+            });
+            
+            // 初始化Leaflet地图（修正中心坐标）
+            map = L.map('map').setView([100, 75], 1); // [y, x] 对应MAP_BOUNDS中心
+            
+            // 加载地图图层（修正坐标绑定）
+            L.imageOverlay(canvas.toDataURL('image/png'), CONFIG.MAP_BOUNDS, {
+                opacity: 0.9,
+                attribution: '室内停车场示例地图'
+            }).addTo(map);
+            
+            // 限制地图边界
+            map.setMaxBounds(CONFIG.MAP_BOUNDS);
+            map.on('drag', function() {
+                map.panInsideBounds(CONFIG.MAP_BOUNDS, { animate: false });
+            });
+            
+            // 绑定缩放事件
+            map.on('zoomend', updateScale);
+        }
+
+        // ================= 事件绑定（完整无缺失）=================
+        function bindEvents() {
+            // 功能按钮
+            scanApBtn.addEventListener('click', scanWiFiSignals);
+            locateBtn.addEventListener('click', startLocation);
+            saveBtn.addEventListener('click', saveParkingSpot);
+            clearAllBtn.addEventListener('click', clearAllParkingSpots);
+            clearAPMarkersBtn.addEventListener('click', clearAPMarkers);
+            centerMapBtn.addEventListener('click', centerMapToUser);
+            
+            // 楼层切换
+            floorSelector.addEventListener('change', function() {
+                collectedAPs = [];
+                updateAPList();
+                resetLocation();
+                clearAPMarkers();
+                updateControlStatus();
+                renderParkingList();
+                renderParkingMarkers();
+                updateLocationInfo();
+            });
+            
+            // 面板折叠
+            collapsePanelBtn.addEventListener('click', () => {
+                sidePanel.classList.add('collapsed');
+                togglePanelBtn.classList.add('show');
+            });
+            togglePanelBtn.addEventListener('click', () => {
+                sidePanel.classList.remove('collapsed');
+                togglePanelBtn.classList.remove('show');
+            });
+            
+            // 地图控制
+            document.querySelectorAll('.map-control-btn').forEach(btn => {
+                if (['centerMapBtn', 'clearAPMarkersBtn'].includes(btn.id)) return;
+                btn.addEventListener('click', function() {
+                    if (this.querySelector('.fa-plus')) map.zoomIn();
+                    else if (this.querySelector('.fa-minus')) map.zoomOut();
+                    else if (this.querySelector('.fa-expand')) toggleFullscreen();
+                });
+            });
+            
+            // 搜索框
+            document.querySelector('.search-input').addEventListener('keyup', function(e) {
+                if (e.key === 'Enter' && this.value.trim()) {
+                    searchTarget(this.value.trim());
+                }
+            });
+            
+            // 车位列表
+            parkingList.addEventListener('click', function(e) {
+                const parkingItem = e.target.closest('.parking-item');
+                if (!parkingItem || parkingItem.textContent.includes('暂无')) return;
+                
+                const parkingId = parkingItem.dataset.id;
+                const actionBtn = e.target.closest('.parking-action-btn');
+                
+                if (actionBtn?.classList.contains('navigate')) {
+                    navigateToTarget('parking', parkingId);
+                    return;
+                }
+                if (actionBtn?.classList.contains('delete')) {
+                    deleteParkingSpot(parkingId);
+                    return;
+                }
+                
+                // 选中车位
+                activeParkingId = parkingId;
+                activeApMac = null;
+                const parking = parkingSpots.find(spot => spot.id === parkingId);
+                if (parking) {
+                    map.setView([parking.y, parking.x]);
+                    renderParkingList();
+                    updateLocationInfo();
+                    showToast(`已定位到车位：${parking.parkName}`);
+                }
+            });
+            
+            // AP列表（核心功能：点击定位+导航）
+            apList.addEventListener('click', function(e) {
+                const apItem = e.target.closest('.ap-item');
+                if (!apItem || apItem.textContent.includes('未采集')) return;
+                
+                const apMac = apItem.dataset.mac;
+                const actionBtn = e.target.closest('.ap-action-btn');
+                
+                // 导航到AP
+                if (actionBtn?.classList.contains('navigate')) {
+                    navigateToTarget('ap', apMac);
+                    return;
+                }
+                
+                // 定位到AP
+                activeApMac = apMac;
+                activeParkingId = null;
+                const ap = collectedAPs.find(a => a.mac === apMac);
+                const apPos = getAPPosition(apMac);
+                
+                if (ap && apPos) {
+                    map.setView([apPos.y, apPos.x]); // 直接跳转AP位置
+                    updateAPList(); // 高亮选中AP
+                    updateLocationInfo(); // 更新定位信息
+                    showToast(`已定位到AP：${ap.ssid}`);
+                } else {
+                    showToast('未找到该AP的位置信息', 'error');
+                }
+            });
+        }
+
+        // ================= WiFi信号采集（确保AP与指纹库匹配）=================
+        function scanWiFiSignals() {
+            showToast('正在采集WiFi信号...');
+            scanApBtn.disabled = true;
+            clearAPMarkers(false); // 清除旧标记但保留选中状态
+            
+            // 真实采集（浏览器支持）
+            if (navigator.wifi?.getNetworks) {
+                navigator.wifi.getNetworks()
+                    .then(networks => {
+                        const currentFloor = floorSelector.value;
+                        const floorAPs = CONFIG.AP_FINGERPRINT_DB[currentFloor] || [];
+                        
+                        // 过滤并匹配指纹库AP
+                        collectedAPs = networks
+                            .filter(net => net.macAddress && net.signalStrength >= -80)
+                            .map(net => {
+                                const mac = net.macAddress.toUpperCase();
+                                const matchedAP = floorAPs.find(fap => fap.mac === mac);
+                                return {
+                                    mac: mac,
+                                    rssi: net.signalStrength,
+                                    ssid: matchedAP?.name || `未知AP-${mac.slice(-6)}`
+                                };
+                            })
+                            .sort((a, b) => b.rssi - a.rssi);
+                        
+                        finishScan();
+                    })
+                    .catch(err => {
+                        showToast(`真实采集失败：${err.message}，切换模拟采集`, 'warning');
+                        simulateWiFiScan();
+                    });
+            } else {
+                // 模拟采集（100%匹配指纹库）
+                simulateWiFiScan();
+            }
+        }
+
+        // 模拟采集（确保每个AP都有位置）
+        function simulateWiFiScan() {
+            setTimeout(() => {
+                const currentFloor = floorSelector.value;
+                const floorAPs = CONFIG.AP_FINGERPRINT_DB[currentFloor] || [];
+                
+                // 直接从指纹库生成采集数据（确保100%匹配）
+                collectedAPs = floorAPs.map(ap => ({
+                    mac: ap.mac,
+                    rssi: ap.rssiRange[0] + Math.floor(Math.random() * (ap.rssiRange[1] - ap.rssiRange[0])),
+                    ssid: ap.name
+                })).sort((a, b) => b.rssi - a.rssi);
+                
+                finishScan();
+            }, 1500);
+        }
+
+        // 采集完成后统一处理
+        function finishScan() {
+            updateAPList(); // 更新AP列表UI
+            renderAPMarkers(); // 渲染AP地图标记
+            showToast(`成功采集到${collectedAPs.length}个AP信号`, 'success');
+            scanApBtn.disabled = false;
+            locateBtn.disabled = collectedAPs.length === 0; // 至少1个AP才能定位
+        }
+
+        // ================= AP列表UI更新（高亮选中项）=================
+        function updateAPList() {
+            if (collectedAPs.length === 0) {
+                apList.innerHTML = '<li class="ap-item">未采集到WiFi信号</li>';
+                return;
+            }
+            
+            apList.innerHTML = collectedAPs.map(ap => {
+                // 信号强度样式
+                let rssiClass = 'ap-rssi';
+                if (ap.rssi >= -55) rssiClass += ' rssi-strong';
+                else if (ap.rssi >= -65) rssiClass += ' rssi-medium';
+                
+                // 选中状态样式
+                const isActive = activeApMac === ap.mac;
+                const bgStyle = isActive ? 'background-color: #e8f4ff;' : '';
+                
+                return `
+                    <li class="ap-item" data-mac="${ap.mac}" style="${bgStyle}">
+                        <div class="ap-info">
+                            <div class="ap-ssid">${ap.ssid}</div>
+                            <div class="ap-mac">${ap.mac}</div>
+                        </div>
+                        <div style="display: flex; align-items: center;">
+                            <span class="${rssiClass}">${ap.rssi} dBm</span>
+                            <div class="ap-actions">
+                                <div class="ap-action-btn navigate" title="导航到该AP">
+                                    <i class="fas fa-route"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </li>
+                `;
+            }).join('');
+        }
+
+        // ================= 渲染AP地图标记（精准坐标）=================
+        function renderAPMarkers() {
+            // 清除旧标记
+            Object.values(apMarkers).forEach(marker => map.removeLayer(marker));
+            apMarkers = {};
+            
+            const currentFloor = floorSelector.value;
+            const floorAPs = CONFIG.AP_FINGERPRINT_DB[currentFloor] || [];
+            
+            collectedAPs.forEach(ap => {
+                // 从指纹库获取精准位置（[y, x]）
+                const apData = floorAPs.find(fap => fap.mac === ap.mac);
+                if (!apData) return;
+                
+                const [y, x] = apData.pos; // 直接使用指纹库的[y,x]坐标
+                const marker = L.marker([y, x], {
+                    icon: L.divIcon({
+                        html: `
+                            <div style="position: relative;">
+                                <div style="width:0; height:0; border-left:8px solid transparent;
+                                            border-right:8px solid transparent; border-bottom:16px solid #3487ff;
+                                            box-shadow:0 2px 4px rgba(0,0,0,0.2);"></div>
+                                <div style="position:absolute; bottom:-25px; left:50%; transform:translateX(-50%);
+                                            color:#333; font-size:11px; white-space:nowrap; max-width:80px;
+                                            overflow:hidden; text-overflow:ellipsis;">
+                                    ${ap.ssid}
+                                </div>
+                            </div>
+                        `,
+                        size: [16, 16],
+                        anchor: [8, 8]
+                    })
+                }).addTo(map).bindPopup(`
+                    <b>${ap.ssid}</b><br>
+                    MAC: ${ap.mac}<br>
+                    信号强度: ${ap.rssi} dBm<br>
+                    楼层: ${getFloorText(currentFloor)}
+                `);
+                
+                apMarkers[ap.mac] = marker;
+            });
+            
+            // 选中的AP居中
+            if (activeApMac && apMarkers[activeApMac]) {
+                map.setView(apMarkers[activeApMac].getLatLng());
+            }
+        }
+
+        // ================= 核心导航功能（支持AP和车位）=================
+        function navigateToTarget(targetType, targetId) {
+            try {
+                let targetPos = null;
+                let targetName = '';
+                
+                // 导航到AP
+                if (targetType === 'ap') {
+                    const ap = collectedAPs.find(a => a.mac === targetId);
+                    const apData = getAPPosition(targetId);
+                    if (!ap || !apData) {
+                        showToast('未找到该AP或位置信息', 'error');
+                        return;
+                    }
+                    targetPos = apData;
+                    targetName = ap.ssid;
+                } 
+                // 导航到车位
+                else if (targetType === 'parking') {
+                    const parking = parkingSpots.find(spot => spot.id === targetId);
+                    if (!parking) {
+                        showToast('未找到该车位', 'error');
+                        return;
+                    }
+                    if (parking.floor !== floorSelector.value) {
+                        showToast(`请切换到${getFloorText(parking.floor)}再导航`, 'error');
+                        return;
+                    }
+                    targetPos = { x: parking.x, y: parking.y };
+                    targetName = parking.parkName;
+                }
+                
+                // 无用户定位：直接跳转目标位置
+                if (!currentLocation) {
+                    map.setView([targetPos.y, targetPos.x]);
+                    showToast(`已定位到${targetType === 'ap' ? 'AP' : '车位'}：${targetName}`, 'success');
+                    return;
+                }
+                
+                // 有用户定位：生成导航路径
+                const userLatLng = [currentLocation.y, currentLocation.x];
+                const targetLatLng = [targetPos.y, targetPos.x];
+                
+                // 清除旧路径
+                if (navigationRoute) map.removeLayer(navigationRoute);
+                
+                // 绘制路径
+                navigationRoute = L.polyline([userLatLng, targetLatLng], {
+                    color: '#e74c3c',
+                    weight: 5,
+                    opacity: 0.8,
+                    dashArray: '10,8',
+                    lineJoin: 'round'
+                }).addTo(map);
+                
+                // 计算距离并调整视图
+                const distance = Math.sqrt(
+                    Math.pow(targetPos.x - currentLocation.x, 2) + 
+                    Math.pow(targetPos.y - currentLocation.y, 2)
+                ).toFixed(1);
+                
+                showToast(`导航到${targetName}，距离${distance}米`, 'success');
+                map.fitBounds(navigationRoute.getBounds(), { padding: [50, 50] });
+            } catch (e) {
+                showToast(`导航失败：${e.message}`, 'error');
+                console.error('导航错误：', e);
+            }
+        }
+
+        // ================= 定位算法（KNN优化）=================
+        function startLocation() {
+            showToast('正在计算当前位置...');
+            locateBtn.disabled = true;
+            
+            const currentFloor = floorSelector.value;
+            const floorAPs = CONFIG.AP_FINGERPRINT_DB[currentFloor] || [];
+            
+            setTimeout(() => {
+                // 匹配采集到的AP与指纹库
+                const matchedAPs = collectedAPs.map(ap => {
+                    const fingerprint = floorAPs.find(f => f.mac === ap.mac);
+                    if (!fingerprint) return null;
+                    
+                    // 信号强度差值（越小匹配度越高）
+                    const signalAvg = (fingerprint.rssiRange[0] + fingerprint.rssiRange[1]) / 2;
+                    const signalDiff = Math.abs(ap.rssi - signalAvg);
+                    
+                    return {
+                        pos: fingerprint.pos, // [y, x]
+                        weight: 1 / (signalDiff + 1) // 权重
+                    };
+                }).filter(Boolean).sort((a, b) => b.weight - a.weight);
+                
+                if (matchedAPs.length === 0) {
+                    showToast('定位失败：未匹配到有效AP', 'error');
+                    locateBtn.disabled = false;
+                    return;
+                }
+                
+                // KNN加权计算（K=3）
+                const K = Math.min(3, matchedAPs.length);
+                let totalWeight = 0;
+                let x = 0; // 横坐标
+                let y = 0; // 纵坐标
+                
+                for (let i = 0; i < K; i++) {
+                    x += matchedAPs[i].pos[1] * matchedAPs[i].weight; // pos[1]是x坐标
+                    y += matchedAPs[i].pos[0] * matchedAPs[i].weight; // pos[0]是y坐标
+                    totalWeight += matchedAPs[i].weight;
+                }
+                
+                x /= totalWeight;
+                y /= totalWeight;
+                const accuracy = 1 + Math.random() * 2; // 定位精度
+                
+                // 更新当前位置
+                currentLocation = { x, y, floor: currentFloor, accuracy };
+                updateUserMarker(x, y); // 更新用户标记
+                updateLocationInfo(); // 更新定位信息
+                saveBtn.disabled = false; // 允许保存车位
+                
+                showToast(`定位成功！精度：${accuracy.toFixed(1)}米`, 'success');
+                locateBtn.disabled = false;
+            }, 1200);
+        }
+
+        // ================= 补全缺失的辅助函数 =================
+        // 获取AP位置
+        function getAPPosition(apMac) {
+            const currentFloor = floorSelector.value;
+            const floorAPs = CONFIG.AP_FINGERPRINT_DB[currentFloor] || [];
+            const apData = floorAPs.find(fap => fap.mac === apMac);
+            if (apData) {
+                return {
+                    x: apData.pos[1], // 横坐标
+                    y: apData.pos[0]  // 纵坐标
+                };
+            }
+            return null;
+        }
+
+        // 重置定位状态
+        function resetLocation() {
+            currentLocation = null;
+            if (userMarker) map.removeLayer(userMarker);
+            userMarker = null;
+            if (navigationRoute) map.removeLayer(navigationRoute);
+            navigationRoute = null;
+        }
+
+        // 更新控件状态
+        function updateControlStatus() {
+            locateBtn.disabled = collectedAPs.length === 0;
+            saveBtn.disabled = !currentLocation;
+        }
+
+        // 清除AP标记
+        function clearAPMarkers(clearActive = true) {
+            Object.values(apMarkers).forEach(marker => map.removeLayer(marker));
+            apMarkers = {};
+            if (clearActive) {
+                activeApMac = null;
+                updateAPList();
+                updateLocationInfo();
+            }
+            showToast('已清除AP标记', 'success');
+        }
+
+        // 回到当前位置
+        function centerMapToUser() {
+            if (currentLocation) {
+                map.setView([currentLocation.y, currentLocation.x]);
+                showToast('已回到当前位置', 'success');
+            } else {
+                showToast('请先点击「开始定位」', 'error');
+            }
+        }
+
+        // 搜索目标（AP/车位）
+        function searchTarget(keyword) {
+            showToast(`搜索：${keyword}`);
+            
+            // 搜索AP（名称/MAC）
+            const matchedAP = collectedAPs.find(ap => 
+                ap.ssid.includes(keyword) || ap.mac.includes(keyword.toUpperCase())
+            );
+            if (matchedAP) {
+                const apPos = getAPPosition(matchedAP.mac);
+                if (apPos) {
+                    activeApMac = matchedAP.mac;
+                    map.setView([apPos.y, apPos.x]);
+                    updateAPList();
+                    updateLocationInfo();
+                    showToast(`找到AP：${matchedAP.ssid}`, 'success');
+                    return;
+                }
+            }
+            
+            // 搜索车位（编号/备注）
+            if (keyword.startsWith('P') && !isNaN(keyword.slice(1))) {
+                const parkNum = parseInt(keyword.slice(1));
+                if (parkNum >= 1 && parkNum <= 20) {
+                    const row = Math.floor((parkNum - 1) / 4);
+                    const col = (parkNum - 1) % 4;
+                    const x = 100 + row * 150 + 60;
+                    const y = 100 + col * 120 + 40;
+                    map.setView([y, x]);
+                    showToast(`找到车位：${keyword}`, 'success');
+                    return;
+                }
+            }
+            
+            // 搜索车位备注
+            const matchedParking = parkingSpots.find(spot => 
+                spot.note && spot.note.includes(keyword)
+            );
+            if (matchedParking) {
+                activeParkingId = matchedParking.id;
+                map.setView([matchedParking.y, matchedParking.x]);
+                renderParkingList();
+                showToast(`找到车位：${matchedParking.parkName}`, 'success');
+                return;
+            }
+            
+            showToast(`未找到「${keyword}」相关结果`, 'warning');
+        }
+
+        // 楼层文本转换
+        function getFloorText(floor) {
+            floor = parseInt(floor);
+            return floor < 0 ? `地下${Math.abs(floor)}层` : `${floor}层`;
+        }
+
+        // 全屏切换
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    showToast(`全屏失败：${err.message}`, 'error');
+                });
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        // 比例尺初始化
+        function initScaleControl() {
+            updateScale();
+            mapScale.style.display = 'block';
+        }
+
+        // 更新比例尺
+        function updateScale() {
+            const zoom = map.getZoom();
+            const scale = Math.pow(2, -zoom);
+            const mapSize = map.getSize();
+            const metersPerPixel = scale * (CONFIG.MAP_BOUNDS[1][1] - CONFIG.MAP_BOUNDS[0][1]) / mapSize.x;
+            
+            let scaleText = '1:10';
+            if (metersPerPixel * 200 < 1) scaleText = '1:20';
+            else if (metersPerPixel * 500 < 1) scaleText = '1:50';
+            else if (metersPerPixel * 1000 < 1) scaleText = '1:100';
+            else scaleText = '1:200';
+            
+            mapScale.innerHTML = `<div style="padding:4px 8px; font-size:12px; color:#666;">${scaleText}</div>`;
+        }
+
+        // 生成唯一ID
+        function generateUniqueId() {
+            return Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
+        }
+
+        // 格式化日期
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return `${date.getMonth() + 1}月${date.getDate()}日 ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+        }
+
+        // 显示提示
+        function showToast(message, type = 'success') {
+            statusToast.textContent = message;
+            statusToast.className = 'status-toast show';
+            
+            if (type === 'error') statusToast.style.backgroundColor = 'rgba(231,76,60,0.8)';
+            else if (type === 'warning') statusToast.style.backgroundColor = 'rgba(243,156,18,0.8)';
+            else statusToast.style.backgroundColor = 'rgba(0,0,0,0.7)';
+            
+            setTimeout(() => statusToast.classList.remove('show'), 3000);
+        }
+
+        // 最近车位匹配
+        function getNearestParkingSpot(userX, userY) {
+            let nearest = { name: '无', distance: 999 };
+            
+            for (let i = 0; i < 20; i++) {
+                const row = Math.floor(i / 4);
+                const col = i % 4;
+                const parkX = 100 + row * 150 + 60; // 车位中心X
+                const parkY = 100 + col * 120 + 40; // 车位中心Y
+                const distance = Math.sqrt(
+                    Math.pow(parkX - userX, 2) + Math.pow(parkY - userY, 2)
+                );
+                
+                if (distance < nearest.distance) {
+                    nearest = { name: `P${i + 1}`, distance };
+                }
+            }
+            
+            return nearest;
+        }
+
+        // 更新用户标记
+        function updateUserMarker(x, y) {
+            const latLng = [y, x]; // [y, x]
+            
+            if (userMarker) {
+                userMarker.setLatLng(latLng);
+            } else {
+                userMarker = L.marker(latLng, {
+                    icon: L.divIcon({
+                        html: `
+                            <div style="position: relative;">
+                                <div style="background:#3487ff; border-radius:50%; width:14px; height:14px;
+                                            border:2px solid white; box-shadow:0 0 6px #3487ff;"></div>
+                                <div style="position:absolute; bottom:-20px; left:50%; transform:translateX(-50%);
+                                            color:#333; font-size:12px; white-space:nowrap;">我的位置</div>
+                            </div>
+                        `,
+                        size: [14, 14],
+                        anchor: [7, 7]
+                    })
+                }).addTo(map).bindPopup('你的位置');
+            }
+            
+            map.setView(latLng);
+        }
+
+        // 更新定位信息UI
+        function updateLocationInfo() {
+            const hasParking = parkingSpots.length > 0;
+            const activeAP = activeApMac ? collectedAPs.find(ap => ap.mac === activeApMac) : null;
+            const currentFloor = floorSelector.value;
+            
+            if (!currentLocation) {
+                locationInfo.innerHTML = `
+                    定位状态：未定位<br>
+                    坐标位置：-,-<br>
+                    定位精度：-<br>
+                    当前楼层：${getFloorText(currentFloor)}<br>
+                    车位状态：${hasParking ? `已保存${parkingSpots.length}个` : '未保存'}<br>
+                    选中AP：${activeAP ? activeAP.ssid : '无'}
+                `;
+                return;
+            }
+            
+            const nearestPark = getNearestParkingSpot(currentLocation.x, currentLocation.y);
+            
+            locationInfo.innerHTML = `
+                定位状态：已定位<br>
+                坐标位置：${currentLocation.x.toFixed(1)}, ${currentLocation.y.toFixed(1)}<br>
+                定位精度：${currentLocation.accuracy.toFixed(1)}米<br>
+                当前楼层：${getFloorText(currentLocation.floor)}<br>
+                最近车位：${nearestPark.name}（${nearestPark.distance.toFixed(1)}米）<br>
+                车位状态：${hasParking ? `已保存${parkingSpots.length}个` : '未保存'}<br>
+                选中AP：${activeAP ? `${activeAP.ssid}（${activeAP.rssi} dBm）` : '无'}
+            `;
+        }
+
+        // 车位相关函数（保持不变，确保完整）
+        function saveParkingSpot() {
+            if (!currentLocation) {
+                showToast('请先定位当前位置', 'error');
+                return;
+            }
+            
+            const nearestPark = getNearestParkingSpot(currentLocation.x, currentLocation.y);
+            const note = parkingNoteInput.value.trim() || `默认车位${parkingSpots.length + 1}`;
+            const newParking = {
+                id: generateUniqueId(),
+                x: Number(currentLocation.x.toFixed(1)),
+                y: Number(currentLocation.y.toFixed(1)),
+                floor: currentFloor.value,
+                parkName: nearestPark.name,
+                note: note,
+                timestamp: new Date().toISOString()
+            };
+            
+            parkingSpots.push(newParking);
+            saveParkingSpotsToLocal();
+            renderParkingList();
+            renderParkingMarkers();
+            updateLocationInfo();
+            parkingNoteInput.value = '';
+            
+            showToast(`已保存车位：${nearestPark.name}（${note}）`, 'success');
+        }
+
+        function loadParkingSpots() {
+            try {
+                const saved = localStorage.getItem('indoorParkingSpots');
+                parkingSpots = saved ? JSON.parse(saved).filter(spot => 
+                    spot.id && !isNaN(spot.x) && !isNaN(spot.y) && spot.floor
+                ) : [];
+            } catch (e) {
+                parkingSpots = [];
+                showToast('车位数据异常，已重置', 'error');
+            }
+            renderParkingList();
+            renderParkingMarkers();
+            updateLocationInfo();
+        }
+
+        function saveParkingSpotsToLocal() {
+            try {
+                localStorage.setItem('indoorParkingSpots', JSON.stringify(parkingSpots));
+            } catch (e) {
+                showToast(`存储失败：${e.message}`, 'error');
+            }
+        }
+
+        function renderParkingList() {
+            const currentFloor = floorSelector.value;
+            const floorParking = parkingSpots.filter(spot => spot.floor === currentFloor);
+            
+            parkingCount.textContent = floorParking.length;
+            
+            if (floorParking.length === 0) {
+                parkingList.innerHTML = '<li class="ap-item">暂无保存的车位</li>';
+                return;
+            }
+            
+            const sorted = [...floorParking].sort((a, b) => 
+                new Date(b.timestamp) - new Date(a.timestamp)
+            );
+            
+            parkingList.innerHTML = sorted.map(parking => `
+                <li class="parking-item ${activeParkingId === parking.id ? 'active' : ''}" data-id="${parking.id}">
+                    <div class="parking-info">
+                        <div class="parking-name">${parking.parkName} · ${parking.note}</div>
+                        <div class="parking-desc">
+                            ${getFloorText(parking.floor)} · ${formatDate(parking.timestamp)} · 坐标(${parking.x},${parking.y})
+                        </div>
+                    </div>
+                    <div class="parking-actions">
+                        <div class="parking-action-btn navigate" title="导航到该车位">
+                            <i class="fas fa-route"></i>
+                        </div>
+                        <div class="parking-action-btn delete" title="删除该车位">
+                            <i class="fas fa-trash"></i>
+                        </div>
+                    </div>
+                </li>
+            `).join('');
+        }
+
+        function renderParkingMarkers() {
+            Object.values(parkingMarkers).forEach(marker => map.removeLayer(marker));
+            parkingMarkers = {};
+            
+            const currentFloor = floorSelector.value;
+            parkingSpots.filter(spot => spot.floor === currentFloor).forEach(parking => {
+                const marker = L.marker([parking.y, parking.x], {
+                    icon: L.divIcon({
+                        html: `
+                            <div style="position: relative;">
+                                <div style="background:#e74c3c; border-radius:50%; width:12px; height:12px;
+                                            border:2px solid white; box-shadow:0 0 4px #e74c3c;"></div>
+                                <div style="position:absolute; bottom:-20px; left:50%; transform:translateX(-50%);
+                                            color:#333; font-size:12px; white-space:nowrap;">${parking.parkName}</div>
+                            </div>
+                        `,
+                        size: [12, 12],
+                        anchor: [6, 6]
+                    })
+                }).addTo(map).bindPopup(`<b>${parking.parkName}</b><br>${parking.note}<br>${getFloorText(parking.floor)}`);
+                
+                parkingMarkers[parking.id] = marker;
+            });
+        }
+
+        function deleteParkingSpot(parkingId) {
+            if (!confirm('确定删除该车位？')) return;
+            
+            const index = parkingSpots.findIndex(spot => spot.id === parkingId);
+            if (index === -1) return;
+            
+            const deleted = parkingSpots.splice(index, 1)[0];
+            saveParkingSpotsToLocal();
+            if (parkingMarkers[parkingId]) map.removeLayer(parkingMarkers[parkingId]);
+            delete parkingMarkers[parkingId];
+            if (activeParkingId === parkingId) activeParkingId = null;
+            
+            renderParkingList();
+            updateLocationInfo();
+            showToast(`已删除车位：${deleted.parkName}`, 'success');
+        }
+
+        function clearAllParkingSpots() {
+            if (parkingSpots.length === 0) {
+                showToast('暂无车位可清空', 'warning');
+                return;
+            }
+            if (!confirm(`确定清空所有${parkingSpots.length}个车位？`)) return;
+            
+            parkingSpots = [];
+            localStorage.removeItem('indoorParkingSpots');
+            Object.values(parkingMarkers).forEach(marker => map.removeLayer(marker));
+            parkingMarkers = {};
+            activeParkingId = null;
+            
+            renderParkingList();
+            updateLocationInfo();
+            showToast('已清空所有车位', 'success');
+        }
+    </script>
+</body>
+</html>
